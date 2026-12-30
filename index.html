@@ -18,6 +18,7 @@ button,input,select{font:inherit;color:var(--ink);background:var(--card);border:
 button{cursor:pointer;touch-action:manipulation}button.m{background:var(--ac);border-color:var(--ac);color:#fff;font-weight:700}button:disabled{opacity:.4;cursor:default}
 .r{display:flex;justify-content:space-between;gap:8px;padding:3px 0;border-bottom:1px solid var(--line)}
 .d{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:6px}
+.tag{font-size:12px;background:rgba(228,87,46,.14);border:1.5px solid var(--ac);border-radius:8px;padding:6px 8px;margin:6px 0}
 #camBar{position:absolute;top:12px;right:12px;display:flex;gap:4px;z-index:11;background:rgba(20,50,74,.65);backdrop-filter:blur(6px);padding:4px;border-radius:10px}
 #camBar button{margin:0;padding:5px 9px;font-size:12px;border-width:1.5px;border-color:rgba(255,255,255,.35);background:rgba(255,255,255,.14);color:#fff;border-radius:7px}
 #camBar button.on{background:var(--ac);border-color:var(--ac);font-weight:700}
@@ -50,7 +51,7 @@ C('Hamburgo',5,260,[22,110,330,800,975,1150]),C('Munique',5,260,[22,110,330,800,
 C('Osaka',6,300,[26,130,390,900,1100,1275]),C('Quioto',6,300,[26,130,390,900,1100,1275]),X('rv','Revés'),C('Tóquio',6,320,[28,150,450,1000,1200,1400]),S('Metrô'),X('st','Sorte'),
 C('Miami',7,350,[35,175,500,1100,1300,1500]),X('tax','Taxa de luxo',100),C('Nova York',7,400,[50,200,600,1400,1700,2000])];
 const PC=['#e63946','#2563eb','#16a34a','#f59e0b','#9333ea','#0891b2','#db2777','#57534e'];
-let P=[],own=Array(40).fill(-1),h=Array(40).fill(0),cur=0,phase='setup',dice=[0,0],dbl=0,again=false,au=null,msg=[],busy=false,N=4,endAsk=false,selTile=-1;
+let P=[],own=Array(40).fill(-1),h=Array(40).fill(0),cur=0,phase='setup',dice=[0,0],dbl=0,again=false,au=null,msg=[],busy=false,N=4,endAsk=false,selTile=-1,lastStage=1;
 
 /* 3D */
 const sc=new THREE.Scene(),cam=new THREE.PerspectiveCamera(45,1,.1,100),rd=new THREE.WebGLRenderer({antialias:true,alpha:true});
@@ -75,8 +76,9 @@ ls.forEach((n,j)=>{const y=(city?33:36)+j*28;x.lineWidth=7;x.strokeStyle=city?'#
 const ic={Luxor:'🏺',Cairo:'🐫',Salvador:'🥁','Florianópolis':'🏖️','Rio de Janeiro':'⛰️',Perth:'🦘',Melbourne:'🚋',Sydney:'⛵',Vancouver:'🌲',Montreal:'🍁',Toronto:'🗼','Nápoles':'🍕',Veneza:'🛶',Roma:'🏛️',Hamburgo:'⚓',Munique:'🥨',Berlim:'🐻',Osaka:'🏯',Quioto:'⛩️','Tóquio':'🏮',Miami:'🌴','Nova York':'🗽',Aeroporto:'✈️',Porto:'🚢','Trem-bala':'🚄','Metrô':'🚇','Cia. de Energia':'💡','Cia. de Água':'💧'}[t.n]||{go:'🌍',st:'🍀',rv:'⚡',tax:'💰',jail:'🔒',free:'🍹',arrest:'👮'}[t.t];
 x.fillStyle='#ffffffaa';x.beginPath();x.arc(W/2,111,37,0,7);x.fill();x.fillStyle='#000';x.font='52px system-ui';x.fillText(ic,W/2,130);
 if(t.pr){pill(W/2-76,148,152,27,'#14324a');x.fillStyle='#fff';x.font='bold 22px system-ui';x.fillText('R$ '+t.pr+' mil',W/2,169)}
-if(own[i]>=0){x.strokeStyle='#ffffff';x.lineWidth=20;x.strokeRect(10,10,W-20,W-20);x.strokeStyle=PC[own[i]];x.lineWidth=11;x.strokeRect(10,10,W-20,W-20)}
-if(selTile===i){x.strokeStyle='#ffe08a';x.lineWidth=14;x.strokeRect(7,7,W-14,W-14)}
+// Borda fina discreta de identificação (o mini-totem 3D já marca o dono sem cobrir nome/preço)
+if(own[i]>=0){x.strokeStyle='#ffffffcc';x.lineWidth=8;x.strokeRect(4,4,W-8,W-8);x.strokeStyle=PC[own[i]];x.lineWidth=4.5;x.strokeRect(4,4,W-8,W-8)}
+if(selTile===i){x.strokeStyle='#ffe08a';x.lineWidth=8;x.strokeRect(5,5,W-10,W-10)}
 x.strokeStyle='#14324a';x.lineWidth=5;x.strokeRect(0,0,W,W);x.restore()});
 x.font='bold 130px Georgia,serif';x.lineWidth=18;x.strokeStyle='#14324a';x.strokeText('Dodópolis',1024,820);x.fillStyle='#ffe08a';x.fillText('Dodópolis',1024,820);x.font='bold 34px system-ui';x.lineWidth=7;x.strokeText('Jogo desenvolvido por Rodrigo Luís Zimmermann',1024,878);x.fillStyle='#fff';x.fillText('Jogo desenvolvido por Rodrigo Luís Zimmermann',1024,878);tex.needsUpdate=true}
 
@@ -190,14 +192,21 @@ el.onwheel=e=>{zoom=Math.max(.45,Math.min(1.8,zoom*(1+e.deltaY*.001)))};
 function loop(){const w=el.clientWidth,hh=el.clientHeight;if(rd.domElement.width!=Math.floor(w*rd.getPixelRatio())||rd.domElement.height!=Math.floor(hh*rd.getPixelRatio())){rd.setSize(w,hh,false);rd.domElement.style.cssText='width:100%;height:100%;display:block';cam.aspect=w/hh;cam.updateProjectionMatrix()}
 const d=14*zoom*Math.max(1,1.1/cam.aspect);cam.position.set(targetX+Math.sin(yaw)*Math.cos(pit)*d,Math.sin(pit)*d,targetZ+Math.cos(yaw)*Math.cos(pit)*d);cam.lookAt(targetX,0,targetZ);if(!still){flakes.forEach(f=>{f.position.y-=.008;if(f.position.y<.1)f.position.y=2})}if(phase=='setup'&&pointers.size===0&&!still)yaw+=.0015;rd.render(sc,cam);requestAnimationFrame(loop)}
 
-/* regras */
+/* Fases e regras */
 const F=v=>'R$ '+(Math.abs(v)>=1000?(v/1000).toLocaleString('pt-BR')+' mi':v.toLocaleString('pt-BR')+' mil'),me=()=>P[cur],log=s=>{msg.unshift(s);msg.length=Math.min(msg.length,7)},wait=ms=>new Promise(r=>setTimeout(r,ms)),rnd=()=>1+Math.random()*6|0;
+const aliveCount=()=>P.filter(q=>!q.out).length;
+function stage(){const n=aliveCount();if(n<=2)return 3;if(n<=4)return 2;return 1}
+function goBonus(){const s=stage(),n=aliveCount();if(s===1)return 200;return n===4?100:50}
+function rentMult(){const s=stage(),n=aliveCount();if(s===1)return 1;return n===4?1.25:1.5}
+function canFreeBuild(){return stage()>=2}
+function checkStageChange(){if(phase==='setup'||phase==='over')return;const s=stage();if(s!==lastStage){lastStage=s;if(s===2)log('Funil ativado: construção livre, aluguéis inflacionados e Partida reduzida!');if(s===3)log('Duelo final: metas de domínio com construção liberadas!')}}
 const group=i=>B.map((t,k)=>k).filter(k=>B[k].t=='c'&&B[k].g==B[i].g);
 function pay(a,to){me().m-=a;if(to){to.m+=a}me().cred=to||null;log(`${me().n} pagou ${F(a)}${to?' a '+to.n:''}`)}
 function jail(){const p=me();p.pos=10;p.jail=true;p.turns=0;again=false;place(cur);log(p.n+' foi para a cadeia')}
-function rent(i,mul){const t=B[i],o=own[i];if(t.t=='c')return h[i]?t.r[h[i]]:t.r[0]*(group(i).every(k=>own[k]==o)?2:1);
-const n=B.filter((q,k)=>q.t==t.t&&own[k]==o).length;return t.t=='s'?25*2**(n-1)*mul:(mul>1?10:n==2?10:4)*(dice[0]+dice[1])}
-async function move(n){const p=me();for(let k=0;k<Math.abs(n);k++){p.pos=(p.pos+(n>0?1:39))%40;if(!p.pos&&n>0){p.m+=200;log(p.n+' passou pela partida: +R$ 200 mil')}const[a,b]=spot(p.pos,cur);const f=p.mesh.position.clone();for(let q=1;q<=8;q++){const u=q/8;p.mesh.position.set(f.x+(a-f.x)*u,Math.sin(u*Math.PI)*.55,f.z+(b-f.z)*u);await wait(18)}}}
+function rent(i,mul){const t=B[i],o=own[i];let base;if(t.t=='c'){base=h[i]?t.r[h[i]]:t.r[0]*(group(i).every(k=>own[k]==o)?2:1)}
+else{const n=B.filter((q,k)=>q.t==t.t&&own[k]==o).length;base=t.t=='s'?25*2**(n-1)*mul:(mul>1?10:n==2?10:4)*(dice[0]+dice[1])}
+return Math.round(base*(h[i]>0?rentMult():1))}
+async function move(n){const p=me();for(let k=0;k<Math.abs(n);k++){p.pos=(p.pos+(n>0?1:39))%40;if(!p.pos&&n>0){const b=goBonus();p.m+=b;log(`${p.n} passou pela partida: +${F(b)}`)}const[a,b]=spot(p.pos,cur);const f=p.mesh.position.clone();for(let q=1;q<=8;q++){const u=q/8;p.mesh.position.set(f.x+(a-f.x)*u,Math.sin(u*Math.PI)*.55,f.z+(b-f.z)*u);await wait(18)}}}
 async function land(mul=1){const p=me(),i=p.pos,t=B[i];
 if(t.pr){if(own[i]<0){phase='buy';return}if(own[i]!=cur)pay(rent(i,mul),P[own[i]])}
 else if(t.t=='tax')pay(t.v);else if(t.t=='arrest')jail();else if(t.t=='st'||t.t=='rv')await card(t.t=='st')}
@@ -224,7 +233,7 @@ if(a=='d'){p.m+=cost/2;h[i]--}
 if(a=='v'){if(p.m>=0)return;p.m+=t.pr/2;own[i]=-1;log(`${p.n} vendeu ${t.n} ao banco`)}
 paint();render();renderPop()}
 function broke(){closePop();const p=me(),to=p.cred;own.forEach((o,i)=>{if(o!=cur)return;if(to){own[i]=P.indexOf(to);to.m+=h[i]*G[B[i].g||0][3]/2}else own[i]=-1;h[i]=0});
-if(to)to.m+=p.m;p.out=true;sc.remove(p.mesh);log(p.n+' faliu');paint();const v=P.filter(q=>!q.out);if(v.length==1)finish(v[0]);else next()}
+if(to)to.m+=p.m;p.out=true;sc.remove(p.mesh);log(p.n+' faliu');paint();checkStageChange();const v=P.filter(q=>!q.out);if(v.length==1)finish(v[0]);else next()}
 const worth=k=>B.reduce((s,t,i)=>own[i]==k?s+t.pr+(h[i]?h[i]*G[t.g][3]:0):s,P[k].m);
 function finish(w,why){closePop();if(au)clearInterval(au.id);phase='over';w=w||P.filter(q=>!q.out).sort((a,b)=>worth(P.indexOf(b))-worth(P.indexOf(a)))[0];log(w.n+' venceu'+(why?' '+why:'')+'!');render()}
 function askEnd(){if(!endAsk){endAsk=true;render()}else finish()}
@@ -241,11 +250,22 @@ function renderPop(){
     s+=`<p style="margin:4px 0">${dot(o)}Dono: <b>${P[o].n}</b> ${h[i]==5?'(hotel)':h[i]?`(${h[i]} casa${h[i]>1?'s':''})`:''}</p>`;
     if(o==cur){
       const houses=h.reduce((acc,n)=>acc+(n<5?n:0),0),hotels=h.filter(n=>n==5).length;
-      if(g.length&&g.every(k=>own[k]==cur)){
+      if(t.t=='c'){
+        const hasMono=g.every(k=>own[k]==cur);
+        const freeBuild=canFreeBuild();
         const c=G[t.g][3],hs=g.map(k=>h[k]);
-        s+=btn((h[i]==4?'Hotel':'Casa')+' '+F(c),`act('b',${i})`,h[i]==5||h[i]>Math.min(...hs)||p.m<c||(h[i]==4?hotels>=12:houses>=32),1);
+        const levelOk=freeBuild?true:h[i]<=Math.min(...hs);
+        if(hasMono||freeBuild){
+          s+=btn((h[i]==4?'Hotel':'Casa')+' '+F(c),`act('b',${i})`,h[i]==5||!levelOk||p.m<c||(h[i]==4?hotels>=12:houses>=32),1);
+          if(!hasMono&&freeBuild)s+=`<div style="font-size:11px;opacity:.75;margin-top:2px">Construção livre (Fase ${stage()})</div>`;
+        }else{
+          s+=`<div style="font-size:11px;opacity:.75;margin-top:2px">Complete ${G[t.g][0]} (ou aguarde Fase 2)</div>`;
+        }
       }
-      if(h[i])s+=btn('Demolir +'+F(G[t.g][3]/2),`act('d',${i})`,h[i]<Math.max(...g.map(k=>h[k]))||(h[i]==5&&houses>28));
+      if(h[i]){
+        const demOk=canFreeBuild()?true:h[i]>=Math.max(...g.map(k=>h[k]));
+        s+=btn('Demolir +'+F(G[t.g][3]/2),`act('d',${i})`,!demOk||(h[i]==5&&houses>28));
+      }
       if(p.m<0)s+=btn('Vender +'+F(t.pr/2),`act('v',${i})`,built,1);
     }else if(t.r){
       s+=`<p style="margin:4px 0;font-size:13px">Aluguel atual: <b>${F(rent(i,1))}</b></p>`;
@@ -254,16 +274,33 @@ function renderPop(){
   box.innerHTML=s;box.style.display='block';
 }
 
-function victory(){for(let k=0;k<P.length;k++){if(P[k].out)continue;const mine=i=>own[i]==k;
-if(G.filter((g,n)=>B.every((t,i)=>t.t!='c'||t.g!=n||mine(i))).length>=3)return[P[k],'com 3 países completos'];
-if([0,1,2,3].some(s=>B.every((t,i)=>!t.pr||(i/10|0)!=s||mine(i))))return[P[k],'fechando uma linha inteira'];
-if(B.every((t,i)=>(t.t!='s'&&t.t!='u')||mine(i)))return[P[k],'com todos os transportes, energia e água']}}
+/* Vitória por fase: Fase 1 (clássico), Fase 2 (funil), Fase 3 (domínio com construção) */
+function victory(){
+  if(stage()<3)return null;
+  for(let k=0;k<P.length;k++){
+    if(P[k].out)continue;
+    const mine=i=>own[i]==k;
+    const fullCountries=G.filter((_,n)=>B.every((t,i)=>t.t!='c'||t.g!=n||mine(i))&&B.some((t,i)=>t.t=='c'&&t.g==n&&mine(i)&&h[i]>=1)).length;
+    if(fullCountries>=3)return[P[k],'com 3 países completos e construídos'];
+    if([0,1,2,3].some(s=>{const props=B.map((t,i)=>({t,i})).filter(x=>x.t.pr&&(x.i/10|0)==s);return props.length>0&&props.every(x=>mine(x.i)&&h[x.i]>=1)}))return[P[k],'fechando um lado construído'];
+    const net=B.filter(t=>t.t=='s'||t.t=='u');
+    if(net.length>0&&B.every((t,i)=>(t.t!='s'&&t.t!='u')||(mine(i)&&h[i]>=1)))return[P[k],'com toda a rede construída'];
+  }
+  return null;
+}
 
-function render(){if(mode!='guest'&&phase!='setup'&&phase!='over'){const v=victory();if(v)return finish(...v)}const E=$('p');if(phase=='setup'){const head=`<h1 style="margin-bottom:0">Dodópolis</h1><p style="margin:0 0 10px;font-size:12px">Jogo desenvolvido por Rodrigo Luís Zimmermann</p>`;
+function stageBanner(){
+  const s=stage(),n=aliveCount();
+  if(s===1)return`<div class="tag"><b>Fase 1 · Clássico</b> (${n} vivos) — Vence o último sem falir · Partida: R$ 200 mil</div>`;
+  if(s===2)return`<div class="tag"><b>Fase 2 · Funil</b> (${n} vivos) — Construção livre · Aluguel c/ obra +${n===4?'25%':'50%'} · Partida: ${F(goBonus())}</div>`;
+  return`<div class="tag"><b>Fase 3 · Duelo Final</b> (${n} vivos) — Falência ou domínio c/ obras (3 países, 1 lado ou rede)</div>`;
+}
+
+function render(){checkStageChange();if(mode!='guest'&&phase!='setup'&&phase!='over'){const v=victory();if(v)return finish(...v)}const E=$('p');if(phase=='setup'){const head=`<h1 style="margin-bottom:0">Dodópolis</h1><p style="margin:0 0 10px;font-size:12px">Jogo desenvolvido por Rodrigo Luís Zimmermann</p>`;
 if(room){E.innerHTML=head+`<h2>Sala ${room}</h2>`+(mode=='host'?lobby.map((n,i)=>`<div>${dot(i)}${n}</div>`).join('')+'<p>Passe o código para os amigos.</p>'+btn('Começar partida','start()',lobby.length<2,1):'<p>Aguardando o dono da sala começar.</p>')+`<p>${status}</p>`;return}
 const opt=[['local','Mesma tela'],['test','Modo teste'],['host','Online: criar sala'],['guest','Online: entrar']];
 E.innerHTML=head+`<select onchange="mode=this.value;status='';render()">${opt.map(o=>`<option value="${o[0]}" ${mode==o[0]?'selected':''}>${o[1]}</option>`).join('')}</select>`+(mode=='host'||mode=='guest'?`<div><input id="nm" placeholder="Seu nome" maxlength="14"></div>`+(mode=='guest'?`<div><input id="code" placeholder="Código da sala" maxlength="5" value="${esc(location.hash.slice(1))}"></div>`+btn('Entrar','join()',0,1):btn('Criar sala','host()',0,1)):
-`<label> Jogadores <select onchange="N=+this.value;render()">${[2,3,4,5,6,7,8].map(n=>`<option ${n==N?'selected':''}>${n}</option>`).join('')}</select></label>`+Array.from({length:N},(_,i)=>`<div>${dot(i)}<input id="n${i}" value="Jogador ${i+1}" maxlength="14"></div>`).join('')+btn('Começar partida','start()',0,1))+`<p>${status}</p><p>Vence quem fizer primeiro: 3 países completos; um lado inteiro do tabuleiro; os 4 transportes mais energia e água; ou for o último sem falir.</p>`;return}
+`<label> Jogadores <select onchange="N=+this.value;render()">${[2,3,4,5,6,7,8].map(n=>`<option ${n==N?'selected':''}>${n}</option>`).join('')}</select></label>`+Array.from({length:N},(_,i)=>`<div>${dot(i)}<input id="n${i}" value="Jogador ${i+1}" maxlength="14"></div>`).join('')+btn('Começar partida','start()',0,1))+`<p>${status}</p><p style="font-size:12px;opacity:.85">5–8 jogadores: clássico. 3–4: funil com construção livre e inflação. 2: duelo final com metas de domínio construídas.</p>`;return}
 const p=me(),t=B[p.pos];let a='';
 if(phase=='roll'){a=btn('Jogar os dados','roll()',busy,1);if(p.jail&&!busy)a+=btn('Pagar R$ 50 mil e sair','payJail()',p.m<50)+(p.cards?btn('Usar habeas corpus','useCard()'):'')}
 if(phase=='buy')a=`<p><b>${t.n}</b> está à venda. ${t.r?`Aluguel: ${F(t.r[0])}. Com hotel: ${F(t.r[5])}.`:''}</p>`+btn('Comprar por '+F(t.pr),'buy()',p.m<t.pr,1)+btn('Não comprar, leiloar','auction()');
@@ -271,10 +308,10 @@ if(phase=='auction')a=`<h2>Leilão: ${B[au.i].n}</h2><p>${au.who<0?'Lance mínim
 if(phase=='end'&&!busy)a=p.m<0?`<p style="color:var(--ac);font-weight:700">Saldo negativo! Toque nas suas propriedades no tabuleiro para demolir ou vender.</p>`+btn('Declarar falência','broke()'):btn(again&&!p.jail?'Jogar de novo':'Passar a vez','end()',0,1);
 if(!mine()&&['roll','buy','end'].includes(phase))a=`<p>Aguardando ${p.n} jogar.</p>`;if(phase=='over')a=`<h2>${msg[0]}</h2>`+btn('Nova partida','location.reload()',0,1);
 const test=mode=='test'&&phase!='over'?`<h2>Teste</h2>Dados ${[0,1].map(d=>`<select onchange="force[${d}]=+this.value">${[0,1,2,3,4,5,6].map(v=>`<option value="${v}" ${force[d]==v?'selected':''}>${v||'sorteio'}</option>`).join('')}</select>`).join('')}<br><button onclick="me().m+=500;render()">+ R$ 500 mil</button><select onchange="give(+this.value)"><option>Ganhar propriedade</option>${B.map((t,i)=>t.pr&&own[i]!=cur?`<option value="${i}">${t.n}</option>`:'').join('')}</select>`:'';
-E.innerHTML=`<h2>${dot(cur)}Vez de ${p.n}</h2>`+(note?`<p style="border:3px solid var(--ac);border-radius:8px;padding:8px"><b>${note}</b></p>`:'')+a+test+P.map((q,k)=>`<div class="r"><span>${dot(k)}${q.n}${q.jail?' 🔒':''}</span><b>${q.out?'faliu':F(q.m)}</b></div>`).join('')+`<p style="font-size:13px">${msg.join('<br>')}</p>`+(phase=='over'||phase=='auction'||busy||!mine()?'':`<p style="font-size:12px;opacity:.75">💡 Toque em uma propriedade para construir ou demolir.<br>📱 2 dedos: zoom e mover · PC: botão direito/Shift move.</p>${eu?'':'<p>'+btn(endAsk?'Confirmar: encerrar agora':'Encerrar pelo patrimônio','askEnd()')+'</p>'}`);
+E.innerHTML=`<h2>${dot(cur)}Vez de ${p.n}</h2>`+stageBanner()+(note?`<p style="border:3px solid var(--ac);border-radius:8px;padding:8px"><b>${note}</b></p>`:'')+a+test+P.map((q,k)=>`<div class="r"><span>${dot(k)}${q.n}${q.jail?' 🔒':''}</span><b>${q.out?'faliu':F(q.m)}</b></div>`).join('')+`<p style="font-size:13px">${msg.join('<br>')}</p>`+(phase=='over'||phase=='auction'||busy||!mine()?'':`<p style="font-size:12px;opacity:.75">💡 Toque em uma propriedade para construir ou demolir.<br>📱 2 dedos: zoom e mover · PC: botão direito/Shift move.</p>${eu?'':'<p>'+btn(endAsk?'Confirmar: encerrar agora':'Encerrar pelo patrimônio','askEnd()')+'</p>'}`);
 renderPop()}
 
-function start(){const names=mode=='host'?lobby:Array.from({length:N},(_,i)=>esc($('n'+i).value.trim()||'Jogador '+(i+1)));P=names.map((n,i)=>({n,m:1500,pos:0,jail:false,turns:0,cards:0,out:false,mesh:pawn(i)}));P.forEach((_,i)=>place(i));phase='roll';render()}
+function start(){const names=mode=='host'?lobby:Array.from({length:N},(_,i)=>esc($('n'+i).value.trim()||'Jogador '+(i+1)));P=names.map((n,i)=>({n,m:1500,pos:0,jail:false,turns:0,cards:0,out:false,mesh:pawn(i)}));P.forEach((_,i)=>place(i));lastStage=stage();phase='roll';render()}
 /* comandos e online */
 let mode='local',room='',eu=0,status='',note='',force=[0,0],lobby=[],conns=[],link=null,last='',seen='';
 const online=()=>mode=='host'||mode=='guest',free=k=>mode=='host'&&!(conns[k]&&conns[k].open),mine=(k=cur)=>!online()||k==eu||free(k);
